@@ -544,30 +544,33 @@ class TimelinesWindowController: NSWindowController, UserPopUpButtonDisplaying, 
         }
     }
 
-    private func installPersistentToolbarButtons(toolbarView: NSView) {
+    /// Installs the toolbar controls that are always present, regardless of which columns are shown.
+    /// - Parameters:
+    ///   - containerView: The view the controls are added to.
+    ///   - layoutView: The view whose horizontal edges the controls are laid out against.
+    private func installPersistentToolbarButtons(in containerView: NSView, alignedTo layoutView: NSView) {
         var constraints: [NSLayoutConstraint] = []
         let contentView = timelinesViewController.mainContentView
 
         for item in [currentUserPopUpButton, statusComposerSegmentedControl, searchSegmentedControl, newColumnSegmentedControl] {
-            toolbarView.addSubview(item)
-            let referenceView = toolbarView.superview ?? toolbarView
-            constraints.append(referenceView.centerYAnchor.constraint(equalTo: item.centerYAnchor))
+            containerView.addSubview(item)
+            constraints.append(containerView.centerYAnchor.constraint(equalTo: item.centerYAnchor))
         }
 
         constraints.append(TrackingLayoutConstraint.constraint(trackingMaxXOf: contentView,
                                                                targetView: newColumnSegmentedControl,
-                                                               containerView: toolbarView,
+                                                               containerView: layoutView,
                                                                targetAttribute: .trailing,
                                                                containerAttribute: .leading)
                 .with(priority: .defaultLow))
 
         constraints.append(contentsOf: [
-            currentUserPopUpButton.leadingAnchor.constraint(equalTo: toolbarView.leadingAnchor, constant: 6),
+            currentUserPopUpButton.leadingAnchor.constraint(equalTo: layoutView.leadingAnchor, constant: 6),
             searchSegmentedControl.leadingAnchor.constraint(equalTo: statusComposerSegmentedControl.trailingAnchor,
                                                             constant: 8),
             newColumnSegmentedControl.leadingAnchor.constraint(equalTo: searchSegmentedControl.trailingAnchor,
                                                                constant: 8),
-            toolbarView.trailingAnchor.constraint(greaterThanOrEqualTo: newColumnSegmentedControl.trailingAnchor, constant: 6)
+            layoutView.trailingAnchor.constraint(greaterThanOrEqualTo: newColumnSegmentedControl.trailingAnchor, constant: 6)
         ])
 
         NSLayoutConstraint.activate(constraints)
@@ -1329,12 +1332,16 @@ private extension TimelinesWindowController {
             return nil
         }
 
-        guard let toolbarItemsContainer = toolbarView.findSubview(withClassName: "NSToolbarItemViewer") else {
-            installPersistentToolbarButtons(toolbarView: toolbarView)
+        guard let itemViewer = toolbarView.findSubview(withClassName: "NSToolbarItemViewer"),
+              let containerView = itemViewer.superview
+        else {
+            installPersistentToolbarButtons(in: toolbarView, alignedTo: toolbarView)
             return toolbarView
         }
 
-        installPersistentToolbarButtons(toolbarView: toolbarItemsContainer)
-        return toolbarItemsContainer.superview!
+        // Controls must not be added to the item viewer itself: since macOS 26, they never receive clicks there.
+        // It's still the right view to align to, because it starts after the window's close/minimize/zoom buttons.
+        installPersistentToolbarButtons(in: containerView, alignedTo: itemViewer)
+        return containerView
     }
 }
